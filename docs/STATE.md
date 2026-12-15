@@ -490,3 +490,37 @@ thing(s) to fix" names the check.
 32 + 20 boundary checks, both plans empty, rehearsal 22/22), `make test-ui`
 10/10, `make doctor` nothing to fix; the lab was rebuilt from nothing in
 round 2 (208 s).
+
+## Back after 34 days off: every token had died (2026-12-15)
+
+`make up` failed: vault-1 exited with `403 permission denied, invalid token`
+on `transit/encrypt/autounseal`. The three seal tokens (720h period) and the
+scoped tokens on both clusters (768h period) had all died while the lab was
+off. The seal tokens could never have lasted: `autounseal` did not allow
+`auth/token/lookup-self` or `renew-self`, so the nodes never renewed them.
+
+Recovery, root used twice at the user's command (D6), the same path as
+vault_sync on the same day:
+
+1. `vault/policies/seal/autounseal.hcl` gained `lookup-self` and `renew-self`.
+2. `scripts/root-regen.sh` gained `WINDOW=1` (since Vault 2.2 generate-root
+   needs a token, and the Ansible tokens were dead): for that one
+   generate-root the cluster's config gets
+   `enable_unauthenticated_access = ["generate-root"]` and a SIGHUP, then its
+   exact bytes back and another SIGHUP on every exit path. The key share is
+   still required.
+3. `make root-regen CLUSTER=seal WINDOW=1` (user);
+   `VPIP_ROOT_FILE=.secrets/vault/root-seal scripts/ansible.sh seal-init`
+   re-minted `tf-seal` and `ansible-seal`; `make vault-seal`;
+   `make seal-token-rotate NODE=vault-1..3`; `make root-revoke CLUSTER=seal`.
+4. `make root-regen CLUSTER=vault WINDOW=1` (user);
+   `VPIP_ROOT_FILE=.secrets/vault/root-vault scripts/ansible.sh bootstrap`
+   re-minted the cluster's scoped tokens; `make root-revoke CLUSTER=vault`.
+   Closing the window took minutes: each `podman kill --signal HUP` took
+   about 20 s. Afterwards `sys/generate-root/attempt` answered 403 without a
+   token on all three nodes.
+5. `make up` 148 s; `make doctor` nothing to fix; `make verify` all green.
+
+The node configs were byte-identical after each window (`git diff` empty).
+Left off for more than 32 days, this lab needs this recovery again; a
+`make up` within that period renews every scoped token.

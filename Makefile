@@ -216,7 +216,7 @@ seal-token-status: ## Each node's seal token: accessor fingerprint, TTL, accepte
 seal-token-rotate: ## (changes state) Replace one node's seal token and recreate only that node: make seal-token-rotate NODE=vault-2
 	$(call run,seal-token-rotate.sh $(NODE))
 
-root-regen: ## (changes state) Generate a root token from the saved key, only when you ask: make root-regen CLUSTER=seal|vault
+root-regen: ## (changes state) Generate a root token from the saved key, only when you ask: make root-regen CLUSTER=seal|vault [WINDOW=1 when every scoped token is dead]
 	$(call run,root-regen.sh $(or $(CLUSTER),vault))
 
 root-revoke: ## (changes state) Revoke and delete a regenerated root token: make root-revoke CLUSTER=seal|vault
